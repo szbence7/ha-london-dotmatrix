@@ -8,7 +8,7 @@ from custom_components.london_dotmatrix.parser import (
     sort_stops,
 )
 
-from .conftest import NOW
+from .conftest import NOW, arrival, iso
 
 
 def test_clean_name():
@@ -38,6 +38,32 @@ def test_parse_bus_arrivals(bus_arrivals):
     assert dep["line_name"] == "12"
     assert dep["color"] == "#DC241F"
     assert dep["minutes"] == 3
+
+
+def test_parse_dlr_arrivals_duplicate_id():
+    # TfL DLR omits vehicleId and returns the same id hash for every train at a stop
+    dlr_base = dict(
+        id="-937089209",
+        naptanId="940GZZDLCAN",
+        stationName="Canary Wharf DLR Station",
+        lineId="dlr",
+        lineName="DLR",
+        modeName="dlr",
+        vehicleId="",
+        towards="",
+    )
+    raw = [
+        arrival(**dlr_base, platformName="Platform 6", destinationName="Bank DLR Station", timeToStation=120, expectedArrival=iso(120)),
+        arrival(**dlr_base, platformName="Platform 6", destinationName="Bank DLR Station", timeToStation=120, expectedArrival=iso(120)),  # exact duplicate
+        arrival(**dlr_base, platformName="Platform 4", destinationName="Stratford DLR Station", timeToStation=180, expectedArrival=iso(180)),
+        arrival(**dlr_base, platformName="Platform 6", destinationName="Bank DLR Station", timeToStation=420, expectedArrival=iso(420)),
+    ]
+    deps = parse_arrivals(raw, NOW)
+    assert [(d["platform"], d["destination"], d["minutes"]) for d in deps] == [
+        ("Platform 6", "Bank", 2),
+        ("Platform 4", "Stratford", 3),
+        ("Platform 6", "Bank", 7),
+    ]
 
 
 def test_collect_stops_expands_hubs(stratford_hub):
