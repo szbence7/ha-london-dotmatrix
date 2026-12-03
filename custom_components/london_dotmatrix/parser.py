@@ -188,7 +188,11 @@ def parse_arrivals(raw: list[dict[str, Any]], now: float) -> list[dict[str, Any]
         line_id = str(arrival.get("lineId") or "").lower()
         platform = clean_platform(arrival.get("platformName"))
         vehicle = str(arrival.get("vehicleId") or "")
-        key = str(arrival.get("id") or f"{line_id}|{vehicle}|{platform}|{arrival.get('expectedArrival')}")
+        key = (
+            str(arrival["id"])
+            if arrival.get("id") and vehicle
+            else f"{line_id}|{vehicle}|{platform}|{arrival.get('expectedArrival')}|{destination(arrival)}"
+        )
         if key in seen:
             continue
         seen.add(key)
